@@ -19,6 +19,9 @@ public sealed partial class KeyValueRowViewModel : ObservableObject
 {
     private readonly KeyValueListViewModel _list;
 
+    /// <summary>La fila recién agregada pide el foco (una sola vez).</summary>
+    [ObservableProperty] private bool _focusOnShow;
+
     [ObservableProperty] private bool _enabled;
     [ObservableProperty] private string? _key;
     [ObservableProperty] private string? _value;
@@ -65,7 +68,7 @@ public sealed partial class KeyValueListViewModel(bool canEdit) : EditorPart
     [RelayCommand]
     private void Add()
     {
-        Rows.Add(new KeyValueRowViewModel(this, new KeyValueItem("", "")));
+        Rows.Add(new KeyValueRowViewModel(this, new KeyValueItem("", "")) { FocusOnShow = true });
         RaiseChanged();
     }
 
@@ -235,6 +238,9 @@ public sealed partial class ExtractionRowViewModel : ObservableObject
 {
     private readonly ExtractionListViewModel _list;
 
+    /// <summary>La fila recién agregada pide el foco (una sola vez).</summary>
+    [ObservableProperty] private bool _focusOnShow;
+
     [ObservableProperty] private bool _enabled;
 
     [ObservableProperty]
@@ -296,7 +302,7 @@ public sealed partial class ExtractionListViewModel(bool canEdit) : EditorPart
     [RelayCommand]
     private void Add()
     {
-        Rows.Add(new ExtractionRowViewModel(this, new ResponseExtraction("", ExtractionSource.Body, "$.")));
+        Rows.Add(new ExtractionRowViewModel(this, new ResponseExtraction("", ExtractionSource.Body, "$.")) { FocusOnShow = true });
         RaiseChanged();
     }
 
@@ -323,6 +329,10 @@ public sealed partial class SampleKeyValueRowViewModel : ObservableObject
 
     [ObservableProperty] private string? _key;
     [ObservableProperty] private string? _value;
+
+    /// <summary>La fila recién agregada pide el foco (una sola vez).</summary>
+    [ObservableProperty] private bool _focusOnShow;
+
     [ObservableProperty] private bool _enabled;
 
     public SampleKeyValueRowViewModel(
@@ -451,7 +461,7 @@ public sealed partial class SampleKeyValueListViewModel(bool canEdit, StringComp
     [RelayCommand]
     private void Add()
     {
-        Rows.Add(new SampleKeyValueRowViewModel(this, SampleRowState.Added, "", "", true, null));
+        Rows.Add(new SampleKeyValueRowViewModel(this, SampleRowState.Added, "", "", true, null) { FocusOnShow = true });
         RaiseChanged();
     }
 

@@ -35,6 +35,9 @@ public sealed partial class PreparedMessagesViewModel(
     /// <summary>Hay una conexión abierta que acepta mensajes: lo pone la pestaña.</summary>
     [ObservableProperty] private bool _canSend;
 
+    /// <summary>El mensaje recién agregado pide el foco en el nombre.</summary>
+    [ObservableProperty] private bool _focusName;
+
     public bool CanEdit { get; } = canEdit;
     public bool IsReadOnly => !CanEdit;
     public bool HasSelection => Selected is not null;
@@ -64,6 +67,7 @@ public sealed partial class PreparedMessagesViewModel(
         var message = new PreparedMessageViewModel(this, string.Format(Texts.WsV_MessageName, Items.Count + 1), newContent());
         Items.Add(message);
         Selected = message;
+        FocusName = true;
         changed();
     }
 

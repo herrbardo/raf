@@ -27,7 +27,7 @@
             <StackPanel Margin="0,2,10,2" Spacing="2">
               <Grid ColumnDefinitions="Auto,*,110,2*,30" ColumnSpacing="6">
                 <CheckBox MinWidth="0" IsChecked="{Binding Enabled}" IsEnabled="{Binding CanEdit}" ToolTip.Tip="{x:Static l:Texts.Kv_Include}" />
-                <TextBox Grid.Column="1" Classes="mono" Text="{Binding Variable}" IsReadOnly="{Binding IsReadOnly}" Watermark="token" />
+                <TextBox Grid.Column="1" Classes="mono" Text="{Binding Variable}" ctl:AutoFocus.When="{Binding FocusOnShow}" IsReadOnly="{Binding IsReadOnly}" Watermark="token" />
                 <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" IsEnabled="{Binding CanEdit}" />
                 <TextBox Grid.Column="3" Classes="mono" Text="{Binding Path}" IsReadOnly="{Binding IsReadOnly}" Watermark="$.access_token" />
                 <Button Grid.Column="4" Classes="icon small danger" ToolTip.Tip="{x:Static l:Texts.V_Remove}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanEdit}">

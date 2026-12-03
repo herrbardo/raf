@@ -18,7 +18,7 @@
           <DataTemplate x:DataType="vm:KeyValueRowViewModel">
             <Grid ColumnDefinitions="Auto,*,2*,30" ColumnSpacing="6" Margin="0,2,10,2">
               <CheckBox MinWidth="0" IsChecked="{Binding Enabled}" IsEnabled="{Binding CanEdit}" ToolTip.Tip="{x:Static l:Texts.Kv_Include}" />
-              <ctl:TextField Grid.Column="1" BoundText="{Binding Key}" IsReadOnly="{Binding IsReadOnly}" />
+              <ctl:TextField Grid.Column="1" BoundText="{Binding Key}" ctl:AutoFocus.When="{Binding FocusOnShow}" IsReadOnly="{Binding IsReadOnly}" />
               <ctl:TextField Grid.Column="2" BoundText="{Binding Value}" IsReadOnly="{Binding IsReadOnly}" />
               <Button Grid.Column="3" Classes="icon small danger" ToolTip.Tip="{x:Static l:Texts.V_Remove}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanEdit}">
                 <ctl:Icon Data="{StaticResource IconClose}" />
