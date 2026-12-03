@@ -14,8 +14,8 @@
     - Comentarios: Se preparó el entorno para la prueba humana del Plan 04: servidor local reconstruido en contenedor (puerto 5081, /health en 200), cliente compilado sin errores y un script fuera del repo que abre una instancia por rol (admin, owner, editor, viewer), cada una con su propia RAF_DATA_DIR. En el servidor había dos usuarios: admin@raf.local (Admin y Owner de "Equipo Demo") y editor@raf.local; el Owner y el Viewer quedaron para crearse desde la pantalla de Admin como parte de la prueba. Se le pasó al usuario el recorrido: alta de usuarios con la contraseña temporal mostrada una vez, miembros y roles, secretos enmascarados según el rol, cambio de rol con la app abierta, transferir, renombrar, eliminar y salir del workspace, y el corte inmediato al deshabilitar un usuario o quitarle Admin (D3). El usuario pidió cerrar el ticket sin detallar el resultado de cada punto, así que no hay registro de qué se observó en cada paso; si aparece algo, va en un ticket nuevo. Durante el ticket, a pedido del usuario, se agregó un autocompletar a la URL del servidor en la pantalla de conexión: LocalSettings.RecentServers guarda los últimos 10 servidores con conexión correcta (el más reciente primero, sin repetir) y ConnectView usa un AutoCompleteBox que filtra por contenido. Se probó con dotnet build sin advertencias y los 63 tests de Raf.Client.Core.Tests en verde, 3 de ellos nuevos en LocalSettingsTests; el aspecto del desplegable no se miró en la app, en ningún tema.
 - Ticket-004.md
     - Creado: 10/11/2026
-    - Estado: [EN PROGRESO]
-    - Comentarios: Bloqueado antes de empezar: en el equipo AWS CLI no tiene ningún perfil configurado (aws configure list-profiles vacío, sin config ni credentials en %USERPROFILE%\.aws), así que no se pudo consultar la cuenta ni desplegar. Falta que el usuario configure el perfil, apruebe crear los recursos (unos USD 27/mes, más una regla y un target group en el ALB existente) y confirme los parámetros de la VPC y el ALB. Se pasó al Ticket-005 a pedido del usuario. No se cambió código.
+    - Estado: [ARCHIVADO]
+    - Comentarios: Archivado sin hacer el 03/12/2026, a pedido del usuario: el despliegue en AWS no se hizo; el servidor está validado en Railway (Ticket-022). Bloqueado antes de empezar: en el equipo AWS CLI no tiene ningún perfil configurado (aws configure list-profiles vacío, sin config ni credentials en %USERPROFILE%\.aws), así que no se pudo consultar la cuenta ni desplegar. Falta que el usuario configure el perfil, apruebe crear los recursos (unos USD 27/mes, más una regla y un target group en el ALB existente) y confirme los parámetros de la VPC y el ALB. Se pasó al Ticket-005 a pedido del usuario. No se cambió código.
 - Ticket-005.md
     - Creado: 10/11/2026
     - Estado: [HECHO]
@@ -195,3 +195,33 @@
     - Creado: 26/11/2026
     - Estado: [HECHO]
     - Comentarios: Decisiones del usuario: todas las variables valen para todas las Apps (deja sin efecto el Plan 11, variables por App); la ventana de variables muestra siempre la lista completa, ordenada alfabéticamente, con los valores del environment elegido; cada environment lista las claves de todos los environments (las globales van aparte); y una variable vacía o nula sale en rojo. Solución: se revirtió el commit del Ticket-018 (7ab2ad3) y se rehízo a mano lo que había cambiado después: el MCP (list_variables, set_variable y delete_variable ya no tienen el parámetro app; run_request arma las variables sin App) y sus tests, y los textos de las Apps en el autocompletar y el tooltip. En el servidor: Variable, VariableDto, CreateVariableRequest y UpdateVariableRequest pierden AppId; el índice único vuelve a (workspace, environment, clave); borrar una App ya no toca variables. La migración SharedVariables, antes de borrar la columna, pasa a "Todas" cada variable de una App y, si en el mismo environment (o en las globales) queda más de una con el mismo nombre, conserva la de "Todas" o, si no hay, la modificada más recientemente, y marca las demás como borradas (siguen en la tabla). Lo que cambia lleva Version y ChangeSeq nuevos, así los clientes lo reciben al sincronizar. En el cliente, VariableContext vuelve a sesión > environment > globales; una variable con valor vacío no cuenta como definida: sale en rojo en el texto y en "Sin valor: ...", no tapa a una global con valor, queda sin reemplazar al enviar y sigue apareciendo en el tooltip ("sin valor") y en el autocompletar. Una secreta que el rol no puede leer (valor nulo) sigue contando como existente. EnvironmentsViewModel arma las filas en orden alfabético; en cada environment agrega, sin valor, las claves que existen en otros environments (VariableRowViewModel.Missing): su clave no se edita desde ahí, no tienen botón de quitar y se crean recién cuando se les pone un valor. Un environment nuevo nace con esas claves. Al guardar, la grilla se rearma para que una clave nueva aparezca en los demás environments; se avisa de claves repetidas en el mismo alcance (Env_Repeated) y los valores vacíos muestran "Sin valor". Documentación: Plan 11 marcado como dejado sin efecto, hoja de ruta, Plan 00 (precedencia y vacías) y Plan 12 (list_variables). Cómo se probó: dotnet build sin errores; VariableContextTests reescrito (precedencia, otro environment, vacía = sin valor con caída a la global y el placeholder sin reemplazar, secreta ilegible), y los de autocompletar, MCP y duplicar ajustados. En verde: 245 de Raf.Client.Core, 167 del servidor (dos tests del Plan 11 se fueron con el revert), 38 de Raf.Client.Grpc y 11 de Raf.Domain. La migración se probó sobre la base local en Docker: con el servidor anterior se cargó un workspace con dev/baseUrl de "Todas" ("t"), de la App A ("a") y de la App B ("b"), una global token de la App A y dev/solo de A ("s1") y después de B ("s2"); al reconstruir el servidor se aplicó SharedVariables y quedaron baseUrl = "t", solo = "s2" (la más reciente) y token, todas para todas las Apps, con versión y ChangeSeq nuevos. En el cliente web: la ventana ya no tiene columna ni filtro de App; con un environment "prod" vacío, prod listó baseUrl y solo con "Sin valor"; al completar baseUrl y guardar quedó con valor y botón de quitar; agregar "alfa" en dev hizo que apareciera primera en prod, sin valor; con prod activo, el request con {{baseUrl}}/{{solo}} mostró baseUrl resuelta y solo en rojo con "Sin valor: solo". El workspace de prueba se borró. No se probó: la app de escritorio, un Viewer, ni la migración sobre datos reales de producción. Efectos secundarios: duplicar una App ya no copia variables; las variables de App que chocaban quedan borradas (se pueden recuperar a mano en la base). Al publicar: servidor primero (migración SharedVariables) y subir Clients:MinVersion, porque un cliente anterior manda y espera AppId.
+
+- Ticket-045.md
+    - Creado: 03/12/2026
+    - Estado: [HECHO]
+    - Comentarios: Solución: el MCP suma tres herramientas para los logins compartidos. create_login (RafWriteTools) crea uno con un nombre y una configuración parcial: alcanza con la URL del request; lo demás toma el valor por defecto (POST con body JSON, token en $.access_token, variable token, vencimiento por el exp del JWT) y nace encendido. update_login cambia solo lo que se nombra, también dentro del request (cambiar la URL no borra el body), y acepta la versión leída para no pisar cambios de otro. list_logins (RafReadTools) los lista con su configuración y las Apps que los usan. Para asignarlo a una App se usan create_app o update_app, que ya aceptaban un login. Crear y modificar necesitan el permiso de escritura; las validaciones son las del servidor, que no cambió. La búsqueda de un login por nombre o id pasó a McpLookup, como la de Apps y environments. Se actualizó el Plan 12. Cómo se probó: dotnet build sin errores ni advertencias y los 168 tests de Raf.Server.Tests en verde, uno nuevo que por el cliente MCP crea un login (rechazado sin permiso de escritura, sin URL o heredando la auth), lo asigna a una App, lo lista, lo modifica parcialmente y recibe un conflicto con una versión vieja. No se probó: con un harness real (Claude Code o VS Code), ni ejecutar un request con un login creado por MCP. Limitaciones: no hay delete_login, los logins se borran desde la app; y la configuración se devuelve tal cual, así que una credencial escrita ahí en vez de en una variable secreta queda a la vista (la descripción de la herramienta lo advierte).
+
+- Ticket-046.md
+    - Creado: 03/12/2026
+    - Estado: CREADO
+    - Comentarios:
+
+- Ticket-047.md
+    - Creado: 03/12/2026
+    - Estado: CREADO
+    - Comentarios:
+
+- Ticket-048.md
+    - Creado: 03/12/2026
+    - Estado: CREADO
+    - Comentarios:
+
+- Ticket-049.md
+    - Creado: 03/12/2026
+    - Estado: CREADO
+    - Comentarios:
+
+- Ticket-050.md
+    - Creado: 03/12/2026
+    - Estado: CREADO
+    - Comentarios:

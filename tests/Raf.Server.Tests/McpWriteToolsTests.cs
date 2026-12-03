@@ -94,4 +94,51 @@ public sealed partial class McpToolsTests
         var missing = await mcp.CallAsync("delete_variable", new { workspace = name, key = "clave" });
         Assert.True(missing.IsError);
     }
+
+    [Fact]
+    public async Task Creates_a_shared_login_assigns_it_and_updates_it_partially()
+    {
+        var admin = await app.AdminAsync();
+        var name = "MCP login " + Guid.NewGuid().ToString("N")[..8];
+        var ws = await admin.PostOkAsync<WorkspaceDto>("/workspaces", new CreateWorkspaceRequest(name));
+        var w = $"/workspaces/{ws.Id}";
+        await using var mcp = await Harness.StartAsync(app);
+
+        mcp.Settings.Mcp = new McpPermissions(Read: true);
+        var config = new { request = new { url = "{{baseUrl}}/login", body = new { type = "Json", content = "{ \"clave\": \"{{clave}}\" }" } }, tokenPath = "$.token" };
+        Assert.True((await mcp.CallAsync("create_login", new { workspace = name, name = "SSO", config })).IsError);
+        mcp.Settings.Mcp = new McpPermissions(Read: true, Write: true);
+
+        // Lo que no se nombra toma el valor por defecto, también dentro del request.
+        var created = await mcp.JsonAsync("create_login", new { workspace = name, name = "SSO", config });
+        var saved = Assert.Single(await admin.GetOkAsync<List<LoginDto>>($"{w}/logins"));
+        Assert.Equal((IdOf(created), "SSO", true, "POST", "{{baseUrl}}/login", "$.token", "token", TokenExpiry.JwtExp),
+            (saved.Id, saved.Name, saved.Config.Enabled, saved.Config.Request.Method, saved.Config.Request.Url,
+             saved.Config.TokenPath, saved.Config.Variable, saved.Config.Expiry));
+
+        // Sin URL o heredando la auth, lo rechaza el servidor.
+        Assert.True((await mcp.CallAsync("create_login", new { workspace = name, name = "Mal", config = new { tokenPath = "$.t" } })).IsError);
+        Assert.True((await mcp.CallAsync("create_login", new
+        {
+            workspace = name, name = "Mal", config = new { request = new { url = "https://example.com", auth = new { type = "Inherit" } } },
+        })).IsError);
+
+        await mcp.JsonAsync("create_app", new { workspace = name, name = "Pagos", login = "sso" });
+        var listed = Assert.Single((await mcp.JsonAsync("list_logins", new { workspace = name })).EnumerateArray());
+        Assert.Equal("Pagos", Assert.Single(listed.GetProperty("apps").EnumerateArray()).GetString());
+
+        // Cambiar la URL conserva el body y el resto.
+        await mcp.JsonAsync("update_login", new
+        {
+            workspace = name, login = "SSO", changes = new { Request = new { url = "{{baseUrl}}/v2/login" }, expiry = "Fixed", expiryMinutes = 5 },
+        });
+        var updated = Assert.Single(await admin.GetOkAsync<List<LoginDto>>($"{w}/logins"));
+        Assert.Equal(("SSO", "{{baseUrl}}/v2/login", saved.Config.Request.Body.Content, "$.token", TokenExpiry.Fixed, (int?)5),
+            (updated.Name, updated.Config.Request.Url, updated.Config.Request.Body.Content, updated.Config.TokenPath,
+             updated.Config.Expiry, updated.Config.ExpiryMinutes));
+
+        var stale = await mcp.CallAsync("update_login", new { workspace = name, login = "SSO", name = "Otro", version = saved.Version });
+        Assert.True(stale.IsError);
+        Assert.Equal("SSO", Assert.Single(await admin.GetOkAsync<List<LoginDto>>($"{w}/logins")).Name);
+    }
 }

@@ -133,10 +133,24 @@ public sealed class RafReadTools(RafMcpContext context)
         return new { a.Id, a.Name, a.Auth, Login = login is null ? null : new { login.Id, login.Name, login.Config }, a.Version };
     });
 
+    [McpServerTool(Name = "list_logins", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Lists the shared automatic logins of a workspace, with their config and the apps that use them. Variables appear as {{name}}, unresolved.")]
+    public Task<string> ListLoginsAsync(
+        [Description("Workspace id or name.")] string workspace, CancellationToken ct = default) => context.RunAsync(async () =>
+    {
+        var store = context.Store(McpAccess.Read);
+        var ws = await McpLookup.WorkspaceAsync(store, workspace, ct);
+        var apps = await store.GetAppsAsync(ws.Id, ct);
+        return (await store.GetLoginsAsync(ws.Id, ct)).Select(l => new
+        {
+            l.Id, l.Name, l.Config, Apps = apps.Where(a => a.LoginId == l.Id).Select(a => a.Name).ToList(), l.Version,
+        }).ToList();
+    });
+
     internal static string KindOf(RequestSpec spec) => spec.IsGrpc ? "grpc" : spec.IsWebSocket ? "webSocket" : "http";
 }
 
-/// <summary>Encuentra workspaces, Apps y environments por id o por nombre (sin distinguir mayúsculas).</summary>
+/// <summary>Encuentra workspaces, Apps, environments y logins por id o por nombre (sin distinguir mayúsculas).</summary>
 internal static class McpLookup
 {
     public static async Task<WorkspaceDto> WorkspaceAsync(IWorkspaceStore store, string text, CancellationToken ct) =>
@@ -146,6 +160,9 @@ internal static class McpLookup
 
     public static EnvironmentDto Environment(IReadOnlyList<EnvironmentDto> environments, string text) =>
         Find(environments, text, e => e.Id, e => e.Name, CoreTexts.Mcp_KindEnvironment);
+
+    public static LoginDto Login(IReadOnlyList<LoginDto> logins, string text) =>
+        Find(logins, text, l => l.Id, l => l.Name, CoreTexts.Mcp_KindLogin);
 
     private static T Find<T>(IReadOnlyList<T> items, string text, Func<T, Guid> id, Func<T, string> name, string kind)
     {
