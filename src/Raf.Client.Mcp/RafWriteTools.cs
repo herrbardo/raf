@@ -140,6 +140,40 @@ public sealed class RafWriteTools(RafMcpContext context)
         return new { Deleted = current.Id };
     });
 
+    // ---------- Logins compartidos ----------
+
+    private const string LoginShape =
+        """config is a JSON object with any of: request (the HTTP request that gets the token: method, url, headers, queryParams, body and auth, as in create_request; auth cannot be Inherit), tokenSource ("Body|Header"), tokenPath (JSON path, XPath or header name), variable (session variable where the token is kept), expiry ("JwtExp|ResponseField|Fixed|None"), expiryPath (with ResponseField), expiryMinutes (with Fixed) and enabled. Put credentials in secret variables and use them as {{name}}: the config is shared with the team and is not masked.""";
+
+    [McpServerTool(Name = "create_login", ReadOnly = false, Destructive = false, OpenWorld = false)]
+    [Description("Creates a shared automatic login, which gets and renews the token of the apps that use it. Assign it with create_app or update_app, and set the app auth to use the token, for example Bearer {{token}}. " + LoginShape + " What is not given takes the default: POST with a JSON body, token in $.access_token of the body, variable token, expiry JwtExp, enabled.")]
+    public Task<string> CreateLoginAsync(
+        [Description("Workspace id or name.")] string workspace,
+        [Description("Login name.")] string name,
+        [Description("Login config; at least request.url.")] JsonElement config,
+        CancellationToken ct = default) => context.RunAsync(async () =>
+    {
+        var (store, ws) = await StartAsync(workspace, ct);
+        return await store.CreateLoginAsync(ws.Id,
+            new CreateLoginRequest(name, MergeLogin(AppLogin.Default with { Enabled = true }, config)), ct);
+    });
+
+    [McpServerTool(Name = "update_login", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Updates a shared login, for all the apps that use it. changes is a partial config: each property given replaces the current one, also inside request, and the rest stays. " + LoginShape)]
+    public Task<string> UpdateLoginAsync(
+        [Description("Workspace id or name.")] string workspace,
+        [Description("Login id or name.")] string login,
+        [Description("Optional partial config with the properties to replace.")] JsonElement? changes = null,
+        [Description("Optional new name.")] string? name = null,
+        [Description("Optional version read before; if the login changed since, nothing is saved.")] long? version = null,
+        CancellationToken ct = default) => context.RunAsync(async () =>
+    {
+        var (store, ws) = await StartAsync(workspace, ct);
+        var current = McpLookup.Login(await store.GetLoginsAsync(ws.Id, ct), login);
+        return await store.UpdateLoginAsync(ws.Id, current.Id, new UpdateLoginRequest(
+            name ?? current.Name, MergeLogin(current.Config, changes), version ?? current.Version), ct);
+    });
+
     // ---------- Carpetas ----------
 
     [McpServerTool(Name = "create_folder", ReadOnly = false, Destructive = false, OpenWorld = false)]
@@ -296,18 +330,17 @@ public sealed class RafWriteTools(RafMcpContext context)
     private static async Task<Guid?> EnvironmentIdAsync(IWorkspaceStore store, Guid ws, string? environment, CancellationToken ct) =>
         environment is null ? null : McpLookup.Environment(await store.GetEnvironmentsAsync(ws, ct), environment).Id;
 
-    private static async Task<Guid> LoginIdAsync(IWorkspaceStore store, Guid ws, string login, CancellationToken ct)
+    private static async Task<Guid> LoginIdAsync(IWorkspaceStore store, Guid ws, string login, CancellationToken ct) =>
+        McpLookup.Login(await store.GetLoginsAsync(ws, ct), login).Id;
+
+    /// <summary>Como <see cref="Merge"/>, pero el request del login también se mezcla: cambiar su URL no borra su body.</summary>
+    private static AppLogin MergeLogin(AppLogin current, JsonElement? changes)
     {
-        var logins = await store.GetLoginsAsync(ws, ct);
-        var key = login.Trim();
-        var matches = logins.Where(l => (Guid.TryParse(key, out var id) && l.Id == id) ||
-                                        string.Equals(l.Name, key, StringComparison.OrdinalIgnoreCase)).ToList();
-        return matches.Count switch
-        {
-            1 => matches[0].Id,
-            0 => throw new McpException(string.Format(CoreTexts.Mcp_NotFound, CoreTexts.Mcp_KindLogin, key)),
-            _ => throw new McpException(string.Format(CoreTexts.Mcp_Ambiguous, CoreTexts.Mcp_KindLogin, key)),
-        };
+        var merged = Merge(current, changes);
+        if (changes is not { ValueKind: JsonValueKind.Object } json) return merged;
+        var request = json.EnumerateObject()
+            .FirstOrDefault(p => string.Equals(p.Name, nameof(AppLogin.Request), StringComparison.OrdinalIgnoreCase)).Value;
+        return merged with { Request = Merge(current.Request, request) };
     }
 
     /// <summary>Al final de los hermanos, como cuando se crea desde la app.</summary>

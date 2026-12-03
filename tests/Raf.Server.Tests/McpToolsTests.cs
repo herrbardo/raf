@@ -92,10 +92,10 @@ public sealed partial class McpToolsTests(RafApp app)
         var tools = await notConnected.Client.ListToolsAsync();
         Assert.Equal(
             [
-                "create_app", "create_environment", "create_folder", "create_request", "create_sample",
+                "create_app", "create_environment", "create_folder", "create_login", "create_request", "create_sample",
                 "delete_app", "delete_environment", "delete_folder", "delete_request", "delete_sample", "delete_variable",
-                "get_app", "get_request", "get_tree", "list_environments", "list_variables", "list_workspaces", "run_request",
-                "set_variable", "update_app", "update_folder", "update_request", "update_sample",
+                "get_app", "get_request", "get_tree", "list_environments", "list_logins", "list_variables", "list_workspaces", "run_request",
+                "set_variable", "update_app", "update_folder", "update_login", "update_request", "update_sample",
             ],
             tools.Select(t => t.Name).Order());
         Assert.All(tools.Where(t => t.Name.StartsWith("get_") || t.Name.StartsWith("list_")),

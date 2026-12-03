@@ -41,6 +41,7 @@ Propuestas en este plan, para aprobar:
 | `get_request` | El spec completo de un request, o un sample con lo que sobreescribe y el resultado combinado |
 | `list_variables` | Variables con su alcance (global o environment); el valor solo si no es secreta. Desde el Ticket-044 no hay variables por App |
 | `get_app` | La auth de la App y su login automático, sin secretos |
+| `list_logins` | Los logins compartidos, con su configuración y las Apps que los usan (Ticket-045) |
 
 **Ejecución**
 
@@ -53,6 +54,7 @@ Propuestas en este plan, para aprobar:
 | Herramienta | Qué hace |
 |---|---|
 | `create_app`, `update_app` | Nombre, auth y login de una App |
+| `create_login`, `update_login` | Un login compartido; la configuración acepta cambios parciales, también dentro de su request (Ticket-045) |
 | `create_folder`, `update_folder` | Nombre y ubicación |
 | `create_request`, `update_request` | El spec completo; `update_request` acepta cambios parciales (por ejemplo solo la URL o el body) |
 | `create_sample`, `update_sample` | Lo que sobreescribe del request |
@@ -106,7 +108,7 @@ Todas validan lo mismo que el servidor y devuelven el elemento guardado. Un conf
 
 ### Cómo quedó la etapa 4
 
-- **Herramientas:** `create_environment`, `create_app`, `update_app`, `create_folder`, `update_folder`, `create_request`, `update_request`, `create_sample`, `update_sample` y `set_variable`, más un `delete_*` por cada una (sin `delete_login`: los logins compartidos se editan desde la app). Las de borrar y las de modificar están anotadas como destructivas; las de crear, no.
+- **Herramientas:** `create_environment`, `create_app`, `update_app`, `create_folder`, `update_folder`, `create_request`, `update_request`, `create_sample`, `update_sample` y `set_variable`, más un `delete_*` por cada una (sin `delete_login`: los logins compartidos se crean y modifican por MCP desde el Ticket-045, pero se borran desde la app). Las de borrar y las de modificar están anotadas como destructivas; las de crear, no.
 - **Cambios parciales:** `create_request` y `update_request` reciben un spec parcial (`spec` o `changes`) que se mezcla con el actual: cada propiedad que viene reemplaza la del mismo nombre, sin distinguir mayúsculas, y el resto queda. Lo mismo `create_sample` y `update_sample` con lo que sobreescribe el sample. Un JSON que no encaja devuelve un error que lo explica.
 - **Lo que no se nombra no cambia:** nombre, auth, login, carpeta o carpeta padre; `"none"` saca el login de una App o lleva un request o una carpeta a la raíz de la App. Lo nuevo va al final de sus hermanos, como al crearlo desde la app.
 - **Conflictos:** las modificaciones aceptan la `version` leída; si otro la cambió, el servidor responde con un conflicto y no se guarda nada. Sin `version`, se usa la actual.
