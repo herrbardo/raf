@@ -31,7 +31,7 @@
     </DockPanel>
     <DockPanel Grid.Column="1" IsVisible="{Binding HasSelection}">
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,6">
-        <TextBox Text="{Binding Selected.Name}" IsReadOnly="{Binding IsReadOnly}" Watermark="{x:Static l:Texts.V_Name}" />
+        <TextBox Text="{Binding Selected.Name}" ctl:AutoFocus.When="{Binding FocusName}" IsReadOnly="{Binding IsReadOnly}" Watermark="{x:Static l:Texts.V_Name}" />
         <Button Grid.Column="1" Classes="accent" Command="{Binding SendSelectedCommand}" IsEnabled="{Binding CanSend}"
                 ToolTip.Tip="{x:Static l:Texts.WsV_SendPreparedTip}">
           <StackPanel Orientation="Horizontal" Spacing="6">

@@ -60,7 +60,7 @@
           <TextBlock Classes="title" Text="{Binding FormTitle}" />
           <StackPanel Spacing="6">
             <TextBlock Classes="label" Text="{x:Static l:Texts.ConnV_NameLabel}" />
-            <TextBox Text="{Binding FormName}" Watermark="{x:Static l:Texts.ConnV_NameHint}" />
+            <TextBox Text="{Binding FormName}" ctl:AutoFocus.When="{Binding IsFormOpen, Mode=OneWay}" Watermark="{x:Static l:Texts.ConnV_NameHint}" />
           </StackPanel>
           <StackPanel Spacing="6">
             <TextBlock Classes="label" Text="{x:Static l:Texts.ConnV_UrlLabel}" />

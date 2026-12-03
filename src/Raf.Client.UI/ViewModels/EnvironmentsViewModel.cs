@@ -36,7 +36,7 @@ public sealed partial class VariableRowViewModel : ObservableObject
         !IsSecret && (Value ?? "").Contains(term, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>La fila recién agregada pide el foco en la clave cuando la vista la muestra (una sola vez).</summary>
-    internal bool FocusKeyOnShow { get; set; }
+    [ObservableProperty] private bool _focusOnShow;
 
     public VariableRowViewModel(EnvironmentsViewModel owner, Guid? environmentId, VariableDto? saved)
     {
@@ -203,7 +203,7 @@ public sealed partial class EnvironmentsViewModel(ClientServices services, Guid 
     private void AddVariable()
     {
         OnEdited();
-        SelectedScope?.Rows.Add(new VariableRowViewModel(this, SelectedScope.Id, null) { FocusKeyOnShow = true });
+        SelectedScope?.Rows.Add(new VariableRowViewModel(this, SelectedScope.Id, null) { FocusOnShow = true });
         UpdateNoMatches();
     }
 

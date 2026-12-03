@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using Raf.Client.Controls;
 using Raf.Client.Core.Api;
 using Raf.Client.Core.Diagnostics;
 using Raf.Client.Core.Execution;
@@ -53,12 +54,8 @@ public sealed class Dialogs(IWindowService windows) : IDialogs
     public async Task<string?> PromptAsync(string title, string label, string initial = "")
     {
         var input = new TextBox { Text = initial };
+        AutoFocus.SetWhen(input, true);
         var dialog = Build(title, label, Texts.Common_Accept, true, input, () => input.Text);
-        dialog.AttachedToVisualTree += (_, _) =>
-        {
-            input.Focus();
-            input.SelectAll();
-        };
         input.KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Enter) dialog.Close(input.Text);
@@ -76,6 +73,7 @@ public sealed class Dialogs(IWindowService windows) : IDialogs
     public async Task ShowSecretAsync(string title, string message, string secret)
     {
         var value = new TextBox { Text = secret, IsReadOnly = true, Classes = { "mono" } };
+        AutoFocus.SetWhen(value, true);
         var copy = new Button { Content = Texts.Common_Copy };
         var row = new DockPanel();
         DockPanel.SetDock(copy, Dock.Right);
@@ -91,11 +89,6 @@ public sealed class Dialogs(IWindowService windows) : IDialogs
                 await clipboard.SetTextAsync(secret);
                 copy.Content = Texts.Common_Copied;
             }
-        };
-        dialog.AttachedToVisualTree += (_, _) =>
-        {
-            value.Focus();
-            value.SelectAll();
         };
         await windows.ShowDialogAsync(dialog);
     }

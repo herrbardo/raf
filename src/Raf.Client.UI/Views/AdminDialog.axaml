@@ -61,7 +61,7 @@
                 <TextBlock Classes="heading" Text="{Binding EditorTitle}" TextTrimming="CharacterEllipsis" />
                 <StackPanel Spacing="6">
                   <TextBlock Classes="label" Text="{x:Static l:Texts.AdminW_EmailLabel}" />
-                  <TextBox Text="{Binding EditEmail}" />
+                  <TextBox Text="{Binding EditEmail}" ctl:AutoFocus.When="{Binding IsNew, Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Spacing="6">
                   <TextBlock Classes="label" Text="{x:Static l:Texts.V_Name}" />

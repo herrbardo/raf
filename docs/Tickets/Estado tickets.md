@@ -208,8 +208,8 @@
 
 - Ticket-047.md
     - Creado: 03/12/2026
-    - Estado: CREADO
-    - Comentarios:
+    - Estado: [HECHO]
+    - Comentarios: Causa (por lectura del código; no se reprodujo con la versión anterior): el cuadro que pide el nombre pedía el foco apenas se agregaba a la pantalla, antes de estar cargado, y en web el fondo del diálogo lo tomaba después. Afectaba a todos los cuadros que piden un nombre, no solo al de logins. Solución: AutoFocus (Raf.Client.UI/Controls) espera a que el campo esté cargado y recién ahí le da el foco. Se usa en los cuadros de texto comunes (Dialogs: crear, renombrar y mostrar un valor para copiar) y al agregar filas de query, headers y formularios, extracciones, claves propias de un sample, mensajes preparados, variables (reemplaza lo que tenía desde el Ticket-026), servidores y usuarios. Cómo se probó: dotnet build sin errores ni advertencias; los 252 tests de Raf.Client.Core en verde. En el cliente web, escribiendo sin hacer clic en el campo: login nuevo, fila de query, extracción, variable y usuario nuevo (dos veces seguidas); en el alta de servidor, el campo del nombre aparece con el foco. No se guardó nada. No se probó: la app de escritorio, ni los mensajes preparados y las claves de samples en pantalla. Las pantallas de inicio de sesión y de cambio de contraseña no se tocaron.
 
 - Ticket-048.md
     - Creado: 03/12/2026
