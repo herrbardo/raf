@@ -172,6 +172,26 @@ public sealed record AppLogin(
         ExtractionSource.Body, "$.access_token", DefaultVariable);
 
     /// <summary>
+    /// Un login con lo que manda <paramref name="request"/> (Ticket-048), con los cambios de <paramref name="sample"/>.
+    /// Si el request extrae un valor de la respuesta, ese es el token; si no, queda la ruta por defecto, para revisarla.
+    /// Nace encendido si está completo: ninguna App lo usa todavía, y apagado no se puede editar. Un login no puede
+    /// heredar la auth: se copia la de la App (<paramref name="appAuth"/>), salvo Bearer, que es justamente el token que
+    /// el login va a obtener.
+    /// </summary>
+    public static AppLogin FromRequest(RequestSpec request, SampleOverrides? sample = null, AuthSpec? appAuth = null)
+    {
+        var spec = sample is null ? request : SampleMerger.Merge(request, sample);
+        var auth = spec.Auth.Type != AuthType.Inherit ? spec.Auth
+            : appAuth is { Type: AuthType.Basic or AuthType.ApiKey } ? appAuth
+            : AuthSpec.None;
+        var login = Default with { Enabled = true, Request = spec with { Url = spec.Url.Trim(), Auth = auth, Extractions = null } };
+
+        var token = spec.Extractions?.FirstOrDefault(e => e.Enabled && VariableNames.IsValid(e.Variable));
+        if (token is not null) login = login with { TokenSource = token.Source, TokenPath = token.Path, Variable = token.Variable };
+        return login.Problem() == AppLoginProblem.None ? login : login with { Enabled = false };
+    }
+
+    /// <summary>
     /// Qué le falta para poder guardarse. Apagado se acepta incompleto, salvo que herede la auth: el login de la
     /// App no tiene de dónde heredarla.
     /// </summary>

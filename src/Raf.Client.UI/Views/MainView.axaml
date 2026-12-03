@@ -155,6 +155,7 @@
                               <MenuItem Header="{x:Static l:Texts.MainV_NewWebSocket}" Command="{Binding NewWebSocketCommand}" IsVisible="{Binding CanAddContainer}" />
                               <MenuItem Header="{x:Static l:Texts.MainV_NewSample}" Command="{Binding NewSampleCommand}" IsVisible="{Binding CanAddSample}" />
                               <MenuItem Header="{x:Static l:Texts.MainV_AppAuth}" Command="{Binding EditAuthCommand}" IsVisible="{Binding IsApp}" />
+                              <MenuItem Header="{x:Static l:Texts.MainV_CreateLogin}" Command="{Binding CreateLoginCommand}" IsVisible="{Binding CanCreateLogin}" />
                               <MenuItem Header="{x:Static l:Texts.V_Rename}" Command="{Binding RenameCommand}" IsVisible="{Binding CanEdit}" />
                               <MenuItem Header="{x:Static l:Texts.V_Duplicate}" Command="{Binding DuplicateCommand}" IsVisible="{Binding CanEdit}" />
                               <MenuItem Header="{x:Static l:Texts.V_Copy}" Command="{Binding CopyCommand}" InputGesture="Ctrl+C" />
