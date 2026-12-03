@@ -3,6 +3,7 @@
              xmlns:l="using:Raf.Client.Core.Localization"
              xmlns:vm="using:Raf.Client.ViewModels"
              xmlns:ctl="using:Raf.Client.Controls"
+             xmlns:views="using:Raf.Client.Views"
              x:Class="Raf.Client.Views.RequestTabView"
              x:DataType="vm:RequestTabViewModel">
   <!-- Ctrl+S y Ctrl+Enter están en MainWindow: así funcionan aunque el foco no esté dentro de la pestaña -->
@@ -39,8 +40,11 @@
         </Button>
       </StackPanel>
     </Grid>
-    <TextBlock Grid.Row="1" Classes="warning" Margin="14,6,14,0" Text="{Binding Warning}"
-               IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <StackPanel Grid.Row="1" Margin="14,6,14,0" Spacing="4">
+      <views:UrlPreviewView />
+      <TextBlock Classes="warning" Text="{Binding Warning}"
+                 IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
 
     <TabControl Grid.Row="2" Classes="section" Margin="14,6,14,0" Padding="0,6,0,8">
       <TabItem Header="Query"><ContentControl Content="{Binding Query}" /></TabItem>
@@ -48,6 +52,9 @@
       <TabItem Header="Body"><ContentControl Content="{Binding Body}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" /></TabItem>
       <TabItem Header="Auth"><ContentControl Content="{Binding Auth}" /></TabItem>
       <TabItem Header="{x:Static l:Texts.Req_Extract}"><ContentControl Content="{Binding Extractions}" /></TabItem>
+      <TabItem Header="{x:Static l:Texts.Req_Preview}">
+        <ctl:TextField BoundText="{Binding Preview.Text, Mode=OneWay}" Multiline="True" IsReadOnly="True" />
+      </TabItem>
       <TabItem Header="{x:Static l:Texts.V_Options}">
         <StackPanel Spacing="12" Margin="0,4" MaxWidth="460" HorizontalAlignment="Left">
           <TextBlock Classes="caption" Text="{x:Static l:Texts.Req_OptionsHint}" />

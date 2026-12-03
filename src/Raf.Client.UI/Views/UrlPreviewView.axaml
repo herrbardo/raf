@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Raf.Client.Core.Localization"
+             xmlns:vm="using:Raf.Client.ViewModels"
+             x:Class="Raf.Client.Views.UrlPreviewView"
+             x:DataType="vm:EditorTabViewModel">
+  <!-- La URL con las variables reemplazadas, debajo del campo (Ticket-046) -->
+  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6"
+        IsVisible="{Binding Preview.Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+    <TextBlock Classes="caption" VerticalAlignment="Center" Text="→" ToolTip.Tip="{x:Static l:Texts.Req_PreviewUrlTip}" />
+    <SelectableTextBlock Grid.Column="1" Classes="mono caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                         Text="{Binding Preview.Url}" ToolTip.Tip="{Binding Preview.Url}" />
+  </Grid>
+</UserControl>

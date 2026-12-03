@@ -81,6 +81,10 @@ public sealed class VariableContext
     /// <summary>Resolver que deja sin reemplazar las secretas, para lo que se guarda en disco.</summary>
     public VariableResolver CreatePublicResolver() => new(Readable(includeSecrets: false));
 
+    /// <summary>Resolver para mostrar en pantalla: las secretas, también las que el rol no puede leer, van como ***.</summary>
+    public VariableResolver CreateMaskedResolver() => new(_ordered.Where(v => !IsEmpty(v))
+        .ToDictionary(v => v.Key, v => v.IsSecret || v.Value is null ? RequestPreview.Mask : v.Value, StringComparer.Ordinal));
+
     /// <summary>
     /// Oculta los valores secretos que aparezcan en un texto, también escapados como en una URL o en un
     /// formulario (los espacios como +).

@@ -3,6 +3,7 @@
              xmlns:l="using:Raf.Client.Core.Localization"
              xmlns:vm="using:Raf.Client.ViewModels"
              xmlns:ctl="using:Raf.Client.Controls"
+             xmlns:views="using:Raf.Client.Views"
              x:Class="Raf.Client.Views.GrpcRequestTabView"
              x:DataType="vm:GrpcRequestTabViewModel">
   <!-- Como RequestTabView: Ctrl+S y Ctrl+Enter están en MainWindow -->
@@ -79,6 +80,7 @@
     </Grid>
 
     <StackPanel Grid.Row="2" Margin="14,6,14,0" Spacing="4">
+      <views:UrlPreviewView />
       <TextBlock Classes="warning" TextWrapping="Wrap" Text="{x:Static l:CoreTexts.Run_GrpcUnavailable}" IsVisible="{Binding !IsAvailable}" />
       <TextBlock Classes="warning" TextWrapping="Wrap" Text="{Binding MethodsError}"
                  IsVisible="{Binding MethodsError, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -105,6 +107,9 @@
       <TabItem Header="Metadata"><ContentControl Content="{Binding Headers}" /></TabItem>
       <TabItem Header="Auth"><ContentControl Content="{Binding Auth}" /></TabItem>
       <TabItem Header="{x:Static l:Texts.Req_Extract}"><ContentControl Content="{Binding Extractions}" /></TabItem>
+      <TabItem Header="{x:Static l:Texts.Req_Preview}">
+        <ctl:TextField BoundText="{Binding Preview.Text, Mode=OneWay}" Multiline="True" IsReadOnly="True" />
+      </TabItem>
       <TabItem Header="{x:Static l:Texts.V_Options}">
         <StackPanel Spacing="12" Margin="0,4" MaxWidth="460" HorizontalAlignment="Left">
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static l:Texts.Req_OptionsHint}" />
