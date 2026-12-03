@@ -213,8 +213,8 @@
 
 - Ticket-048.md
     - Creado: 03/12/2026
-    - Estado: CREADO
-    - Comentarios:
+    - Estado: [HECHO]
+    - Comentarios: Solución: el menú contextual de los requests HTTP y de sus samples tiene "Crear login…" (no aparece en gRPC ni WebSocket, ni para quien solo puede ver). Pide el nombre, crea el login con lo que manda el request (AppLogin.FromRequest, en Raf.Domain), con los cambios del sample, y abre la ventana de logins con el nuevo elegido. Si el request extrae un valor de la respuesta (pestaña Extraer), la primera extracción activa pasa a ser el token; si no, queda $.access_token para revisar. Nace encendido si está completo, porque apagado no se puede editar y ninguna App lo usa todavía. Si el request hereda la auth de la App, se copia cuando es Basic o ApiKey; Bearer no, porque es el token que el login va a obtener, y tampoco si la App ya tiene un login. Usa lo guardado, no lo que esté sin guardar en una pestaña. Cómo se probó: dotnet build sin errores ni advertencias; tests de Raf.Domain (18, 7 nuevos en AppLoginFromRequestTests) y de Raf.Client.Core (252) en verde. En el cliente web, desde el request "Authorize": copió método, URL y body con sus variables, y la ventana se abrió con el login elegido. Esa prueba fue antes del cambio para que nazca encendido, que quedó cubierto solo por los tests. No se probó: crear desde un sample en pantalla, la app de escritorio, ni ejecutar el login creado.
 
 - Ticket-049.md
     - Creado: 03/12/2026

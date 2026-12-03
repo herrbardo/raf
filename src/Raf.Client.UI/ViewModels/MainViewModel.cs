@@ -90,6 +90,9 @@ public sealed partial class TreeNodeViewModel : ObservableObject
     /// <summary>HTTP y gRPC tienen samples (los de gRPC, desde la etapa 4 del Plan 10); un WebSocket no los usa.</summary>
     public bool CanAddSample => CanEdit && Kind == NodeKind.Request && !Request.Spec.IsWebSocket;
 
+    /// <summary>Un login es un request HTTP: se crea desde uno o desde uno de sus samples.</summary>
+    public bool CanCreateLogin => CanEdit && (IsSample ? Parent?.Dto : Dto) is RequestDto { Spec: { IsGrpc: false, IsWebSocket: false } };
+
     public IEnumerable<TreeNodeViewModel> SelfAndDescendants() =>
         Children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);
 
@@ -101,6 +104,7 @@ public sealed partial class TreeNodeViewModel : ObservableObject
     [RelayCommand] private Task Rename() => _owner.RenameAsync(this);
     [RelayCommand] private Task EditAuth() => _owner.EditAppAuthAsync(this);
     [RelayCommand] private Task Duplicate() => _owner.DuplicateAsync(this);
+    [RelayCommand] private Task CreateLogin() => _owner.CreateLoginFromAsync(this);
     [RelayCommand] private Task Delete() => _owner.DeleteAsync(this);
     [RelayCommand] private Task MoveUp() => _owner.MoveAsync(this, -1);
     [RelayCommand] private Task MoveDown() => _owner.MoveAsync(this, 1);
@@ -1082,16 +1086,36 @@ public sealed partial class MainViewModel : ObservableObject
     public Func<LoginsViewModel, Task>? ShowLogins { get; set; }
 
     [RelayCommand]
-    private Task EditLoginsAsync() => GuardAsync(async () =>
+    private Task EditLoginsAsync() => GuardAsync(() => OpenLoginsAsync(null));
+
+    /// <summary>
+    /// Crea un login con lo que manda un request HTTP o un sample (Ticket-048), lo guardado y no lo que esté sin guardar
+    /// en una pestaña, y abre la ventana de logins con el nuevo elegido para revisarlo.
+    /// </summary>
+    public Task CreateLoginFromAsync(TreeNodeViewModel node) => GuardAsync(async () =>
+    {
+        if (!node.CanCreateLogin) return;
+        var name = await Services.Dialogs.PromptAsync(Texts.LoginsW_NewTitle, Texts.Main_Name, node.Name);
+        if (name is null) return;
+        var request = node.IsSample ? node.Parent!.Request : node.Request;
+        // Con un login asignado, la auth de la App usa el token que da ese login: no sirve para pedir otro.
+        var app = AppOf(node).App;
+        var config = AppLogin.FromRequest(request.Spec, node.IsSample ? node.Sample.Overrides : null, app.LoginId is null ? app.Auth : null);
+        var created = await Services.Store.CreateLoginAsync(WorkspaceId, new CreateLoginRequest(name, config));
+        _logins[created.Id] = created;
+        await OpenLoginsAsync(created.Id);
+    });
+
+    private async Task OpenLoginsAsync(Guid? selectedId)
     {
         if (SelectedWorkspace is null || ShowLogins is null) return;
         var vm = new LoginsViewModel(Services, WorkspaceId, CanEdit, VariableLookup);
-        await vm.LoadAsync();
+        await vm.LoadAsync(selectedId);
         await ShowLogins(vm);
         if (!vm.Changed) return;
         _logins = (await Services.Store.GetLoginsAsync(WorkspaceId)).ToDictionary(l => l.Id);
         foreach (var tab in Tabs) tab.OnAppChanged();
-    });
+    }
 
     /// <summary>Lo implementa la vista, que abre la ventana de archivos .proto.</summary>
     public Func<ProtoSetsViewModel, Task>? ShowProtoSets { get; set; }

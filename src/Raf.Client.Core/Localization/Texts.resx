@@ -176,6 +176,7 @@
   <data name="Extract_Source" xml:space="preserve"><value>Origen</value></data>
   <data name="Extract_Path" xml:space="preserve"><value>Ruta o header</value></data>
   <data name="MainV_AppAuth" xml:space="preserve"><value>Autenticación de la App…</value></data>
+  <data name="MainV_CreateLogin" xml:space="preserve"><value>Crear login…</value></data>
   <data name="AppAuth_Title" xml:space="preserve"><value>Autenticación de {0}</value></data>
   <data name="AppAuth_Hint" xml:space="preserve"><value>La usan los requests de esta App que tienen la auth en Inherit. Acepta variables: por ejemplo, Bearer con el token en una variable de sesión.</value></data>
   <data name="AppAuth_Saved" xml:space="preserve"><value>Autenticación de {0} guardada.</value></data>

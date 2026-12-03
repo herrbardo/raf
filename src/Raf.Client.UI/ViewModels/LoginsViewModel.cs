@@ -63,13 +63,13 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
 
     public bool Changed { get; private set; }
 
-    public async Task LoadAsync()
+    public async Task LoadAsync(Guid? selectedId = null)
     {
         var logins = await services.Store.GetLoginsAsync(workspaceId);
         var apps = await services.Store.GetAppsAsync(workspaceId);
         Items.Clear();
         foreach (var l in logins) Items.Add(new LoginItemViewModel(l, CanEdit, UsersOf(apps, l.Id)));
-        Selected = Items.FirstOrDefault();
+        Selected = Items.FirstOrDefault(i => i.Saved.Id == selectedId) ?? Items.FirstOrDefault();
     }
 
     private static List<string> UsersOf(IReadOnlyList<AppDto> apps, Guid loginId) =>
