@@ -169,6 +169,8 @@
   <data name="Auth_InheritHint" xml:space="preserve"><value>Usa la autenticación de la App. Se configura con clic derecho en la App, en "Autenticación de la App…".</value></data>
   <data name="Tab_AuthFromApp" xml:space="preserve"><value>Heredada de la App: {0}</value></data>
   <data name="Req_Extract" xml:space="preserve"><value>Extraer</value></data>
+  <data name="Req_Preview" xml:space="preserve"><value>Vista previa</value></data>
+  <data name="Req_PreviewUrlTip" xml:space="preserve"><value>La URL con las variables reemplazadas. Los secretos no se muestran.</value></data>
   <data name="Extract_Hint" xml:space="preserve"><value>Después de una respuesta 2xx, guarda valores en variables de sesión (solo en este equipo, no se sincronizan). En el body, la ruta es un JSON path como $.data.token o un XPath como /respuesta/token; en un header, su nombre.</value></data>
   <data name="Extract_Variable" xml:space="preserve"><value>Variable de sesión</value></data>
   <data name="Extract_Source" xml:space="preserve"><value>Origen</value></data>

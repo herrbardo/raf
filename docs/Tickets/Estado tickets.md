@@ -203,8 +203,8 @@
 
 - Ticket-046.md
     - Creado: 03/12/2026
-    - Estado: CREADO
-    - Comentarios:
+    - Estado: [HECHO]
+    - Comentarios: Decisión del usuario: la URL final siempre visible debajo del campo, más una pestaña "Vista previa" con el request completo. Solución: RequestPreview (Raf.Client.Core/Execution) arma la URL y el texto del request (método, headers, auth, Content-Type y body) con las variables reemplazadas, aplicando lo que sobreescribe el sample y la auth de la App. Las variables secretas y las de sesión van como *** (VariableContext.CreateMaskedResolver), también las que el rol no puede leer; las que no tienen valor quedan como {{nombre}}, en rojo en la pestaña. Las credenciales de la auth se ocultan siempre, aunque estén escritas sin variable. EditorTabViewModel la actualiza al editar y al cambiar de environment, variables o auth de la App. Se ve en las pestañas de HTTP, samples, gRPC y WebSocket (UrlPreviewView y la pestaña nueva). Cómo se probó: dotnet build sin errores ni advertencias; los 252 tests de Raf.Client.Core en verde, 7 de ellos nuevos (RequestPreviewTests). En el cliente web contra el servidor en Docker, con el request "List users": sin environment, la línea mostró {{baseUrl}}/users y la pestaña la marcó en rojo; al elegir DEV pasó a http://localhost:5081/users y el token se vio como "Bearer ***". No se probó: la app de escritorio, el tema claro, ni las pestañas de samples, gRPC y WebSocket en pantalla. Limitaciones: un secreto escrito a mano en un header, la URL o el body (sin variable) se ve, igual que en su campo; los mensajes preparados de gRPC con streaming y de WebSocket no entran en la vista previa.
 
 - Ticket-047.md
     - Creado: 03/12/2026

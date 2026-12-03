@@ -7,4 +7,4 @@ Que se pueda visualizar fácilmente cómo quedan los valores reemplazados al uti
 Surgió del feedback del 03/12/2026.
 
 # Estado
-CREADO
+[HECHO]

@@ -27,6 +27,10 @@ public abstract partial class EditorTabViewModel : ObservableObject, IDisposable
     private bool _isRunning;
 
     [ObservableProperty] private string? _warning;
+
+    /// <summary>El request con las variables reemplazadas y los secretos ocultos (Ticket-046).</summary>
+    [ObservableProperty] private RequestPreview? _preview;
+
     [ObservableProperty] private string? _timeoutText;
     [ObservableProperty] private bool _acceptInvalidCertificates;
 
@@ -109,9 +113,11 @@ public abstract partial class EditorTabViewModel : ObservableObject, IDisposable
         return new RunPreflight(check.Missing.Where(k => k != token).ToList(), check.UnreadableSecrets);
     }
 
+    /// <summary>Actualiza la vista previa y el aviso de variables sin valor.</summary>
     public void RefreshWarning()
     {
         var (request, sample) = RunTarget();
+        Preview = RequestPreview.Build(request, sample, Owner.Variables, AppAuth);
         var check = Preflight(request, sample, Owner.Variables, AppAuth);
         var parts = new List<string>();
         if (check.Missing.Count > 0) parts.Add(string.Format(Texts.Tab_NoValue, string.Join(", ", check.Missing)));

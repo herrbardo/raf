@@ -37,6 +37,7 @@
     </Grid>
 
     <StackPanel Grid.Row="1" Margin="14,6,14,0" Spacing="4">
+      <views:UrlPreviewView />
       <TextBlock Classes="warning" TextWrapping="Wrap" Text="{x:Static l:Texts.WsV_DesktopOnly}" IsVisible="{Binding !IsAvailable}" />
       <TextBlock Classes="warning" Text="{Binding Warning}" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </StackPanel>
@@ -48,6 +49,9 @@
       <TabItem Header="Query"><ContentControl Content="{Binding Query}" /></TabItem>
       <TabItem Header="Headers"><ContentControl Content="{Binding Headers}" /></TabItem>
       <TabItem Header="Auth"><ContentControl Content="{Binding Auth}" /></TabItem>
+      <TabItem Header="{x:Static l:Texts.Req_Preview}">
+        <ctl:TextField BoundText="{Binding Preview.Text, Mode=OneWay}" Multiline="True" IsReadOnly="True" />
+      </TabItem>
       <TabItem Header="{x:Static l:Texts.V_Options}">
         <StackPanel Spacing="12" Margin="0,4" MaxWidth="460" HorizontalAlignment="Left">
           <StackPanel Spacing="4">

@@ -363,7 +363,7 @@ public sealed partial class RequestRunner(
         return uri;
     }
 
-    private static string AppendQuery(string url, IReadOnlyList<KeyValueItem> query)
+    internal static string AppendQuery(string url, IReadOnlyList<KeyValueItem> query)
     {
         if (query.Count == 0) return url;
 
