@@ -5,9 +5,15 @@ using Raf.Client.ViewModels;
 
 namespace Raf.Client.Views;
 
+/// <summary>No modal, para copiar y pegar desde el resto de la app mientras está abierta (Ticket-049).</summary>
 public partial class LoginsDialog : DialogView
 {
+    /// <summary>Su clave en <see cref="IWindowService.ShowTool"/>.</summary>
+    public const string ToolKey = "logins";
+
     public LoginsDialog() => InitializeComponent();
+
+    public override void OnHidden() => (DataContext as LoginsViewModel)?.OnClosed();
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 

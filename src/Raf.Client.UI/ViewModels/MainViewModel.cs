@@ -281,6 +281,7 @@ public sealed partial class MainViewModel : ObservableObject
             WorkspaceId, current.Id, new UpdateAppRequest(current.Name, current.Order, current.Version, auth, vm.LoginIdResult));
         foreach (var tab in Tabs) tab.OnAppChanged();
         ReportStatus(string.Format(Texts.AppAuth_Saved, current.Name));
+        if (_openLogins is { } open) await open.LoadAsync(); // muestra qué Apps usan cada login
     });
 
     public string SyncText => SyncStatus.State switch
@@ -422,7 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
     public string UserText => Services.Session.User?.DisplayName ?? "";
     public string RoleText => Permissions.RoleText;
 
-    public bool HasUnsavedChanges => Tabs.Any(t => t.IsDirty);
+    public bool HasUnsavedChanges => Tabs.Any(t => t.IsDirty) || _openLogins is { HasChanges: true };
 
     public void ReportStatus(string message) => Status = message;
 
@@ -513,8 +514,11 @@ public sealed partial class MainViewModel : ObservableObject
         await ReloadAsync();
     }
 
+    /// <summary>También cierra la ventana de logins, que es del workspace.</summary>
     private void CloseAllTabs()
     {
+        _openLogins = null;
+        Services.Windows.CloseTool(Views.LoginsDialog.ToolKey);
         foreach (var tab in Tabs) tab.Dispose();
         Tabs.Clear();
     }
@@ -551,6 +555,7 @@ public sealed partial class MainViewModel : ObservableObject
             foreach (var n in Roots.SelectMany(r => r.SelfAndDescendants())) n.IsExpanded = expanded.Contains(n.Id);
             RebindOpenTabs(recreate: _roleChanged);
             _roleChanged = false;
+            if (_openLogins is { } open) await open.LoadAsync();
         });
     }
 
@@ -1082,8 +1087,11 @@ public sealed partial class MainViewModel : ObservableObject
         await ReloadVariablesAsync();
     });
 
-    /// <summary>Lo implementa la vista, que abre la ventana de logins compartidos.</summary>
-    public Func<LoginsViewModel, Task>? ShowLogins { get; set; }
+    /// <summary>Lo implementa la vista, que abre la ventana de logins compartidos o la trae al frente.</summary>
+    public Action<LoginsViewModel>? ShowLogins { get; set; }
+
+    /// <summary>La ventana de logins abierta; null si no hay. No es modal: lo que guarda se aplica en el momento.</summary>
+    private LoginsViewModel? _openLogins;
 
     [RelayCommand]
     private Task EditLoginsAsync() => GuardAsync(() => OpenLoginsAsync(null));
@@ -1109,11 +1117,25 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task OpenLoginsAsync(Guid? selectedId)
     {
         if (SelectedWorkspace is null || ShowLogins is null) return;
-        var vm = new LoginsViewModel(Services, WorkspaceId, CanEdit, VariableLookup);
+        if (_openLogins is not { } vm)
+        {
+            _openLogins = vm = new LoginsViewModel(Services, WorkspaceId, CanEdit, VariableLookup);
+            vm.Changed += () => _ = GuardAsync(ReloadLoginsAsync);
+            vm.Closed += () =>
+            {
+                if (_openLogins == vm) _openLogins = null;
+            };
+        }
         await vm.LoadAsync(selectedId);
-        await ShowLogins(vm);
-        if (!vm.Changed) return;
-        _logins = (await Services.Store.GetLoginsAsync(WorkspaceId)).ToDictionary(l => l.Id);
+        if (_openLogins == vm) ShowLogins(vm); // si no, se cambió de workspace mientras cargaba
+    }
+
+    private async Task ReloadLoginsAsync()
+    {
+        var ws = WorkspaceId;
+        var logins = await Services.Store.GetLoginsAsync(ws);
+        if (ws != WorkspaceId) return;
+        _logins = logins.ToDictionary(l => l.Id);
         foreach (var tab in Tabs) tab.OnAppChanged();
     }
 

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Raf.Client.Controls;
 using Raf.Client.Core.Api;
+using Raf.Client.Core.Sync;
 using Raf.Client.Core.Workspaces;
 using Raf.Client.Services;
 using Raf.Contracts;
@@ -15,25 +16,30 @@ public sealed partial class LoginItemViewModel : ObservableObject
     [ObservableProperty] private string _name;
     [ObservableProperty] private LoginDto _saved;
 
+    /// <summary>Las Apps que usan este login.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsedByText))]
+    private IReadOnlyList<string> _usedBy;
+
     public LoginItemViewModel(LoginDto saved, bool canEdit, IReadOnlyList<string> usedBy)
     {
         _saved = saved;
         _name = saved.Name;
         Editor = new AutoLoginEditorViewModel(saved.Config, canEdit);
-        UsedBy = usedBy;
+        _usedBy = usedBy;
     }
 
     public AutoLoginEditorViewModel Editor { get; }
-
-    /// <summary>Las Apps que usan este login.</summary>
-    public IReadOnlyList<string> UsedBy { get; }
 
     public string UsedByText => UsedBy.Count == 0 ? Texts.LoginsW_Unused : string.Format(Texts.LoginsW_UsedBy, string.Join(", ", UsedBy));
 
     public bool HasChanges => Editor.DiffersFrom(Saved.Config);
 }
 
-/// <summary>Los logins compartidos del workspace (Plan 08, etapa 4): las Apps eligen uno para obtener el token.</summary>
+/// <summary>
+/// Los logins compartidos del workspace (Plan 08, etapa 4): las Apps eligen uno para obtener el token. La ventana no es
+/// modal (Ticket-049): avisa lo que guarda con <see cref="Changed"/> y sigue los cambios de afuera con <see cref="LoadAsync"/>.
+/// </summary>
 public sealed partial class LoginsViewModel(ClientServices services, Guid workspaceId, bool canEdit, VariableLookup? lookup)
     : ObservableObject
 {
@@ -58,18 +64,53 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
     public ObservableCollection<LoginItemViewModel> Items { get; } = [];
     public bool HasSelection => Selected is not null;
 
-    /// <summary>Si quedó algún login sin guardar, o si hubo cambios guardados (para avisarle a la ventana principal).</summary>
+    /// <summary>Si quedó algún login sin guardar.</summary>
     public bool HasChanges => Items.Any(i => i.HasChanges);
 
-    public bool Changed { get; private set; }
+    /// <summary>Se guardó, creó o eliminó un login.</summary>
+    public event Action? Changed;
 
+    /// <summary>Se cerró la ventana.</summary>
+    public event Action? Closed;
+
+    public void OnClosed() => Closed?.Invoke();
+
+    /// <summary>
+    /// Lee los logins guardados y actualiza la lista sin rehacer lo que no cambió, para no interrumpir a quien escribe.
+    /// Un login con cambios sin guardar se conserva: si cambió afuera, el conflicto se detecta al guardar.
+    /// </summary>
     public async Task LoadAsync(Guid? selectedId = null)
     {
         var logins = await services.Store.GetLoginsAsync(workspaceId);
         var apps = await services.Store.GetAppsAsync(workspaceId);
-        Items.Clear();
-        foreach (var l in logins) Items.Add(new LoginItemViewModel(l, CanEdit, UsersOf(apps, l.Id)));
-        Selected = Items.FirstOrDefault(i => i.Saved.Id == selectedId) ?? Items.FirstOrDefault();
+        var selected = selectedId ?? Selected?.Saved.Id;
+
+        var ids = logins.Select(l => l.Id).ToHashSet();
+        foreach (var gone in Items.Where(i => !ids.Contains(i.Saved.Id) && !i.HasChanges).ToList()) Items.Remove(gone);
+
+        for (var i = 0; i < logins.Count; i++)
+        {
+            var login = logins[i];
+            var users = UsersOf(apps, login.Id);
+            var item = Items.FirstOrDefault(x => x.Saved.Id == login.Id);
+            if (item is null)
+            {
+                Items.Insert(i, new LoginItemViewModel(login, CanEdit, users));
+                continue;
+            }
+
+            var index = Items.IndexOf(item);
+            if (index != i) Items.Move(index, i);
+            if (SyncContent.Same(item.Saved, login)) item.Saved = login; // puede traer otra versión
+            else if (!item.HasChanges)
+            {
+                Items[i] = new LoginItemViewModel(login, CanEdit, users);
+                continue;
+            }
+            if (!item.UsedBy.SequenceEqual(users)) item.UsedBy = users;
+        }
+
+        Selected = Items.FirstOrDefault(i => i.Saved.Id == selected) ?? Items.FirstOrDefault();
     }
 
     private static List<string> UsersOf(IReadOnlyList<AppDto> apps, Guid loginId) =>
@@ -101,10 +142,8 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
         var name = await Dialogs.PromptAsync(Texts.LoginsW_NewTitle, Texts.Main_Name);
         if (name is null) return;
         var dto = await services.Store.CreateLoginAsync(workspaceId, new CreateLoginRequest(name, Raf.Domain.Requests.AppLogin.Default));
-        var item = new LoginItemViewModel(dto, CanEdit, []);
-        Items.Add(item);
-        Selected = item;
-        Changed = true;
+        await LoadAsync(dto.Id);
+        Changed?.Invoke();
     });
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -116,7 +155,7 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
         item.Saved = await services.Store.UpdateLoginAsync(
             workspaceId, item.Saved.Id, new UpdateLoginRequest(name, item.Saved.Config, item.Saved.Version));
         item.Name = item.Saved.Name;
-        Changed = true;
+        Changed?.Invoke();
     });
 
     /// <summary>Copia lo guardado del login, no lo que esté sin guardar en el editor. La copia no la usa ninguna App.</summary>
@@ -126,10 +165,8 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
         var source = Selected!.Saved;
         var name = DuplicateName.Next(source.Name, Items.Select(i => i.Name));
         var dto = await new WorkspaceDuplicator(services.Store, workspaceId).DuplicateLoginAsync(source, name);
-        var item = new LoginItemViewModel(dto, CanEdit, []);
-        Items.Insert(Items.IndexOf(Selected) + 1, item);
-        Selected = item;
-        Changed = true;
+        await LoadAsync(dto.Id);
+        Changed?.Invoke();
     });
 
     /// <summary>También lo usa Supr en la lista, que no se oculta como el botón para quien solo puede ver.</summary>
@@ -138,7 +175,8 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private Task DeleteAsync() => GuardAsync(async () =>
     {
-        var item = Selected!;
+        await LoadAsync(); // mientras la ventana está abierta, una App pudo empezar o dejar de usarlo
+        if (Selected is not { } item) return;
         if (item.UsedBy.Count > 0)
         {
             Error = string.Format(Texts.LoginsW_InUse, item.Name, string.Join(", ", item.UsedBy));
@@ -149,7 +187,7 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
         await services.Store.DeleteLoginAsync(workspaceId, item.Saved.Id);
         Items.Remove(item);
         Selected = Items.FirstOrDefault();
-        Changed = true;
+        Changed?.Invoke();
     });
 
     /// <summary>Guarda todos los logins editados. Si a uno le falta algo, lo selecciona y muestra el motivo.</summary>
@@ -177,7 +215,7 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
             item.Saved = await services.Store.UpdateLoginAsync(
                 workspaceId, item.Saved.Id, new UpdateLoginRequest(item.Name, item.Editor.ToLogin(), item.Saved.Version));
 
-        Changed = true;
+        Changed?.Invoke();
         SavedMessage = changed.Count == 1 ? Texts.Env_SavedOne : string.Format(Texts.Env_SavedMany, changed.Count);
     });
 }
