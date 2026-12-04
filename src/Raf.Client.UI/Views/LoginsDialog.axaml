@@ -70,7 +70,25 @@
       </Border>
 
       <DockPanel Grid.Column="1" Margin="20,14,16,10" IsVisible="{Binding HasSelection}">
-        <TextBlock DockPanel.Dock="Top" Classes="caption" Margin="0,0,0,6" TextWrapping="Wrap" Text="{Binding Selected.UsedByText}" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding TestCommand}" ToolTip.Tip="{x:Static l:Texts.LoginsW_TestTip}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctl:Icon Data="{StaticResource IconSend}" />
+              <TextBlock VerticalAlignment="Center" Text="{x:Static l:Texts.LoginsW_Test}" />
+            </StackPanel>
+          </Button>
+          <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Selected.UsedByText}" />
+        </DockPanel>
+        <!-- Resultado de la última prueba de este login -->
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8"
+                    IsVisible="{Binding Selected.TestMessage, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+          <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Selected.TestMessage}" IsVisible="{Binding Selected.TestFailed, FallbackValue=False}" />
+          <Border Classes="chip success" HorizontalAlignment="Left" IsVisible="{Binding !Selected.TestFailed, FallbackValue=False}">
+            <TextBlock TextWrapping="Wrap" Text="{Binding Selected.TestMessage}" />
+          </Border>
+          <TextBox Classes="mono" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="110" Text="{Binding Selected.TestDetail, Mode=OneWay}"
+                   IsVisible="{Binding Selected.TestDetail, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+        </StackPanel>
         <ContentControl Content="{Binding Selected.Editor}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
       </DockPanel>
     </Grid>

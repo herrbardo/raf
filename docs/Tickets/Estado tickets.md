@@ -223,5 +223,5 @@
 
 - Ticket-050.md
     - Creado: 03/12/2026
-    - Estado: CREADO
-    - Comentarios:
+    - Estado: [HECHO]
+    - Comentarios: Se puede, y se agregó. Solución: la ventana de logins tiene un botón "Probar" que ejecuta el login elegido con lo que está en el editor, aunque no esté guardado o esté apagado, y con las variables del environment actual (RequestRunner.TestLoginAsync). Muestra si se obtuvo el token y cuándo vence, o por qué falló, con los avisos y el inicio de la respuesta. No guarda el token en la sesión, porque puede compartir la variable con otro login en uso. Cómo se probó: dotnet build sin errores ni advertencias; los 254 tests de Raf.Client.Core en verde, 2 de ellos nuevos (login que funciona y login que falla). En el cliente web: sin environment avisó qué variables no tienen valor; con DEV mostró el rechazo del servidor, que no permite enviar requests a localhost desde la web. No se probó: una prueba exitosa en pantalla ni la app de escritorio. Limitación: la prueba no acepta certificados inválidos, porque esa opción es de cada request.

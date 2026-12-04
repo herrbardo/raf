@@ -631,6 +631,27 @@ public sealed class RequestRunnerTests(EchoServer server) : IClassFixture<EchoSe
     }
 
     [Fact]
+    public async Task Probar_el_login_lo_ejecuta_aunque_este_apagado_y_haya_token()
+    {
+        var vars = LoginVars(new Dictionary<string, string> { ["token"] = "viejo" });
+        var test = await _runner.TestLoginAsync(AppLoginConfig() with { Enabled = false }, vars, Defaults);
+
+        Assert.Null(test.Error);
+        Assert.NotEqual("viejo", test.Token!.Value);
+        Assert.Empty(test.Events);
+    }
+
+    [Fact]
+    public async Task Probar_el_login_explica_por_que_fallo()
+    {
+        var test = await _runner.TestLoginAsync(AppLoginConfig() with { TokenPath = "$.nada" }, LoginVars(), Defaults);
+
+        Assert.Null(test.Token);
+        Assert.Contains("$.nada", test.Error);
+        Assert.Contains(test.Events, e => e.Level == RunEventLevel.Error && e.Title == test.Error);
+    }
+
+    [Fact]
     public async Task Con_token_vigente_no_ejecuta_el_login()
     {
         using var first = await RunProtectedAsync(LoginVars(), AppLoginConfig());
