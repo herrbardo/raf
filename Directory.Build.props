@@ -5,8 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- El workflow de release la reemplaza con el tag (v1.2.3 -> 1.2.3). -->
-    <Version>0.3.0</Version>
+    <!-- El workflow de release la reemplaza con el tag (v1.2.3 -> 1.2.3). El cliente web usa esta: subirla antes de publicar. -->
+    <Version>0.6.0</Version>
     <Product>RAF — Requests and Friends</Product>
     <Authors>Herr Bardo</Authors>
     <Company>Herr Bardo</Company>

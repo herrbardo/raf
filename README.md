@@ -37,6 +37,8 @@ dotnet ef migrations add <Nombre> --project src/Raf.Server.Data --startup-projec
 
 ## Publicar una versión del cliente
 
+Antes del tag, subir `Version` en `Directory.Build.props`: es la versión que informa el cliente web, y si queda por debajo de `Clients:MinVersion` el servidor lo rechaza con 426.
+
 ```bash
 git tag v0.3.0
 git push origin v0.3.0
