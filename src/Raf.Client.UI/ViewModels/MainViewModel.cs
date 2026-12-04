@@ -1119,7 +1119,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedWorkspace is null || ShowLogins is null) return;
         if (_openLogins is not { } vm)
         {
-            _openLogins = vm = new LoginsViewModel(Services, WorkspaceId, CanEdit, VariableLookup);
+            _openLogins = vm = new LoginsViewModel(Services, WorkspaceId, CanEdit, VariableLookup, () => Variables);
             vm.Changed += () => _ = GuardAsync(ReloadLoginsAsync);
             vm.Closed += () =>
             {

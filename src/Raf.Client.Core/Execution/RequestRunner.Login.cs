@@ -78,6 +78,20 @@ public sealed partial class RequestRunner
         return new PreparedLogin(input.Variables.WithSession(token.Variable, token.Value), token, events, null);
     }
 
+    /// <summary>
+    /// Prueba un login (Ticket-050): lo ejecuta siempre, aunque esté apagado o ya haya un token. Quien llama decide qué
+    /// hacer con el token. De la consola quedan solo los avisos y errores, que son los que explican qué corregir.
+    /// </summary>
+    public async Task<PreparedLogin> TestLoginAsync(
+        AppLogin config, VariableContext variables, RunOptions options, CancellationToken ct = default)
+    {
+        var events = new List<RunEvent>();
+        var input = new RunInput(config.Request, null, variables, options);
+        var outcome = await LoginAsync(config, input, variables, CoreTexts.Login_NoToken, Stopwatch.GetTimestamp(), events, ct);
+        using var failure = outcome.Failure;
+        return new PreparedLogin(variables, outcome.Token, events.Where(e => e.Level != RunEventLevel.Info).ToList(), failure?.Error);
+    }
+
     /// <summary>Código gRPC de UNAUTHENTICATED: en gRPC hace las veces del 401 (Plan 10, etapa 4).</summary>
     private const int GrpcUnauthenticated = 16;
 

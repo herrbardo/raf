@@ -208,6 +208,9 @@
   <data name="LoginsW_UsedBy" xml:space="preserve"><value>Used by: {0}</value></data>
   <data name="LoginsW_Unused" xml:space="preserve"><value>No App uses it yet.</value></data>
   <data name="LoginsW_Incomplete" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="LoginsW_Test" xml:space="preserve"><value>Test</value></data>
+  <data name="LoginsW_TestTip" xml:space="preserve"><value>Runs the login with what's in the editor, even if it isn't saved. It doesn't change the session token.</value></data>
+  <data name="LoginsW_TestOk" xml:space="preserve"><value>The login works: the token was obtained.</value></data>
   <data name="LoginsW_CloseUnsaved" xml:space="preserve"><value>Close and discard the changes to the logins?</value></data>
   <data name="Session_ExpiresAt" xml:space="preserve"><value>Expires: {0}</value></data>
   <data name="Session_Expired" xml:space="preserve"><value>Expired: {0}</value></data>

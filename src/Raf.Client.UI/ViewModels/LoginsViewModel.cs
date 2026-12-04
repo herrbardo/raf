@@ -3,10 +3,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Raf.Client.Controls;
 using Raf.Client.Core.Api;
+using Raf.Client.Core.Execution;
 using Raf.Client.Core.Sync;
 using Raf.Client.Core.Workspaces;
 using Raf.Client.Services;
 using Raf.Contracts;
+using Raf.Domain.Requests;
 
 namespace Raf.Client.ViewModels;
 
@@ -20,6 +22,13 @@ public sealed partial class LoginItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UsedByText))]
     private IReadOnlyList<string> _usedBy;
+
+    /// <summary>Cómo salió la última prueba (Ticket-050); null si no se probó.</summary>
+    [ObservableProperty] private string? _testMessage;
+    [ObservableProperty] private bool _testFailed;
+
+    /// <summary>Los avisos y errores de la prueba, por ejemplo el inicio de la respuesta.</summary>
+    [ObservableProperty] private string? _testDetail;
 
     public LoginItemViewModel(LoginDto saved, bool canEdit, IReadOnlyList<string> usedBy)
     {
@@ -40,11 +49,11 @@ public sealed partial class LoginItemViewModel : ObservableObject
 /// Los logins compartidos del workspace (Plan 08, etapa 4): las Apps eligen uno para obtener el token. La ventana no es
 /// modal (Ticket-049): avisa lo que guarda con <see cref="Changed"/> y sigue los cambios de afuera con <see cref="LoadAsync"/>.
 /// </summary>
-public sealed partial class LoginsViewModel(ClientServices services, Guid workspaceId, bool canEdit, VariableLookup? lookup)
-    : ObservableObject
+public sealed partial class LoginsViewModel(
+    ClientServices services, Guid workspaceId, bool canEdit, VariableLookup? lookup, Func<VariableContext> variables) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RenameCommand), nameof(DuplicateCommand), nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameCommand), nameof(DuplicateCommand), nameof(DeleteCommand), nameof(TestCommand))]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     private LoginItemViewModel? _selected;
 
@@ -141,7 +150,7 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
     {
         var name = await Dialogs.PromptAsync(Texts.LoginsW_NewTitle, Texts.Main_Name);
         if (name is null) return;
-        var dto = await services.Store.CreateLoginAsync(workspaceId, new CreateLoginRequest(name, Raf.Domain.Requests.AppLogin.Default));
+        var dto = await services.Store.CreateLoginAsync(workspaceId, new CreateLoginRequest(name, AppLogin.Default));
         await LoadAsync(dto.Id);
         Changed?.Invoke();
     });
@@ -189,6 +198,37 @@ public sealed partial class LoginsViewModel(ClientServices services, Guid worksp
         Selected = Items.FirstOrDefault();
         Changed?.Invoke();
     });
+
+    /// <summary>
+    /// Ejecuta el login con lo que está en el editor y las variables vigentes (Ticket-050). El token no se guarda: puede
+    /// compartir la variable con otro login que se está usando.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task TestAsync()
+    {
+        var item = Selected!;
+        item.TestMessage = item.TestDetail = null;
+        item.TestFailed = false;
+
+        var config = item.Editor.ToLogin() with { Enabled = true }; // apagado también se puede probar
+        if (config.Problem() is var problem and not AppLoginProblem.None)
+        {
+            item.TestFailed = true;
+            item.TestMessage = AppLoginTexts.Describe(problem);
+            return;
+        }
+
+        var options = new RunOptions(TimeSpan.FromSeconds(services.Settings.Current.DefaultTimeoutSeconds));
+        var result = await services.Runner.TestLoginAsync(config, variables(), options);
+        item.TestFailed = result.Error is not null;
+        item.TestMessage = result.Error ?? Texts.LoginsW_TestOk + " " + (result.Token?.ExpiresAt is { } at
+            ? string.Format(CoreTexts.Login_ExpiresAt, at.ToLocalTime().ToString("g"))
+            : CoreTexts.Login_NoExpiry);
+        // El error ya está en el mensaje: de ese evento interesa solo el detalle.
+        var lines = result.Events.SelectMany(e => new[] { e.Title == result.Error ? null : e.Title, e.Detail })
+            .Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+        item.TestDetail = lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);
+    }
 
     /// <summary>Guarda todos los logins editados. Si a uno le falta algo, lo selecciona y muestra el motivo.</summary>
     [RelayCommand]
