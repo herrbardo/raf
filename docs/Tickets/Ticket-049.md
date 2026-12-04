@@ -7,4 +7,4 @@ La pantalla de logins es modal e impide copiar y pegar desde otra parte de la ap
 Surgió del feedback del 03/12/2026.
 
 # Estado
-CREADO
+[HECHO]

@@ -218,8 +218,8 @@
 
 - Ticket-049.md
     - Creado: 03/12/2026
-    - Estado: CREADO
-    - Comentarios:
+    - Estado: [HECHO]
+    - Comentarios: Causa: la ventana de logins se abría como diálogo modal, que bloquea el resto de la app. Solución: ahora usa IWindowService.ShowTool, como la consola: en escritorio es una ventana aparte no modal y en web un panel flotante que se mueve arrastrando el título (OverlayWindowService; la consola en web también pasó a ser así). Como queda abierta mientras se usa el resto, lo que se guarda se aplica en el momento, la lista sigue los cambios de afuera sin interrumpir a quien escribe (LoginsViewModel.LoadAsync), y sus cambios sin guardar cuentan al cambiar de workspace, cerrar sesión o salir. Se cierra sola al cambiar de workspace o terminar la sesión. En escritorio, además, una ventana no modal abierta ya no debería frenar el primer intento de cerrar la principal. Cómo se probó: dotnet build sin errores ni advertencias; los 252 tests de Raf.Client.Core en verde. En el cliente web: con la ventana abierta se movió el panel, se abrió un request y se seleccionó texto en él; cerrar con cambios pregunta, se puede volver a abrir, y cambiar de workspace con cambios avisa y la cierra. No se probó: la app de escritorio; y pegar en el login, porque el pegado automatizado en el navegador no funcionó en ningún campo, tampoco fuera de esta ventana.
 
 - Ticket-050.md
     - Creado: 03/12/2026

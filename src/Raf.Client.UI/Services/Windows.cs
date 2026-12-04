@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -46,6 +47,9 @@ public class DialogView : UserControl
         return true;
     }
 
+    /// <summary>Cierra sin preguntar: quien lo pide ya confirmó, o la sesión terminó.</summary>
+    internal void Dismiss() => _ = _close?.Invoke(null);
+
     /// <summary>Por ejemplo, para confirmar si hay cambios sin guardar.</summary>
     public virtual Task<bool> CanCloseAsync() => Task.FromResult(true);
 
@@ -73,9 +77,12 @@ public interface IWindowService
 
     /// <summary>
     /// No modal y único por <paramref name="key"/>: si ya está abierto, se trae al frente. En web, como no hay
-    /// ventanas, se muestra como diálogo.
+    /// ventanas, es un panel flotante que se mueve arrastrando el título.
     /// </summary>
     void ShowTool(string key, Func<DialogView> create);
+
+    /// <summary>Cierra la herramienta sin preguntar; si no está abierta, no hace nada.</summary>
+    void CloseTool(string key);
 
     /// <summary>La ventana o página activa, para el portapapeles y los archivos.</summary>
     TopLevel? Current { get; }
@@ -124,6 +131,11 @@ public sealed class WindowService : IWindowService
         }
     }
 
+    public void CloseTool(string key)
+    {
+        if (_tools.TryGetValue(key, out var window)) (window.Content as DialogView)?.Dismiss();
+    }
+
     private static Window Wrap(DialogView view)
     {
         var window = new Window
@@ -148,7 +160,8 @@ public sealed class WindowService : IWindowService
         // El botón de cerrar de la ventana pasa por la misma confirmación que el de la vista.
         window.Closing += async (_, e) =>
         {
-            if (closing) return;
+            // Si se cierra la ventana principal, ya preguntó ella: cancelar acá obligaría a cerrarla dos veces.
+            if (closing || e.CloseReason == WindowCloseReason.OwnerWindowClosing) return;
             e.Cancel = true;
             await view.RequestCloseAsync(null);
         };
@@ -159,13 +172,20 @@ public sealed class WindowService : IWindowService
 }
 
 /// <summary>
-/// Web: los diálogos se superponen a la página, con un fondo que bloquea lo de atrás. El panel donde se dibujan lo
-/// registra la vista raíz (<see cref="Host"/>).
+/// Web: los diálogos se superponen a la página, con un fondo que bloquea lo de atrás; las herramientas flotan sin
+/// bloquear nada. El panel donde se dibujan lo registra la vista raíz (<see cref="Host"/>).
 /// </summary>
 public sealed class OverlayWindowService : IWindowService
 {
     private const double Gutter = 24;
-    private readonly Dictionary<string, DialogView> _tools = [];
+
+    /// <summary>Lo que siempre queda a la vista de un panel flotante.</summary>
+    private const double GrabArea = 80;
+
+    private readonly Dictionary<string, (DialogView View, Control Frame)> _tools = [];
+
+    /// <summary>El último que se abrió o se tocó va arriba.</summary>
+    private int _top;
 
     /// <summary>La capa de la vista raíz donde se dibujan los diálogos.</summary>
     public static Panel? Host { get; set; }
@@ -177,8 +197,8 @@ public sealed class OverlayWindowService : IWindowService
         var host = Host ?? throw new InvalidOperationException("Falta la capa de diálogos de la vista raíz.");
         var done = new TaskCompletionSource<object?>();
         var previousFocus = TopLevel.GetTopLevel(host)?.FocusManager?.GetFocusedElement();
-        var frame = Frame(view, host);
-        var backdrop = new Border { Classes = { "overlay-backdrop" }, Child = frame, Focusable = true };
+        var frame = Frame(view, host, movable: false);
+        var backdrop = new Border { Classes = { "overlay-backdrop" }, Child = frame, Focusable = true, ZIndex = ++_top };
         backdrop.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape || e.Handled) return;
@@ -203,26 +223,41 @@ public sealed class OverlayWindowService : IWindowService
 
     public void ShowTool(string key, Func<DialogView> create)
     {
-        if (_tools.ContainsKey(key)) return;
-        var view = create();
-        _tools[key] = view;
-        _ = ShowAndForgetAsync();
-
-        async Task ShowAndForgetAsync()
+        if (_tools.TryGetValue(key, out var open))
         {
-            try
-            {
-                await ShowDialogAsync(view);
-            }
-            finally
-            {
-                _tools.Remove(key);
-            }
+            open.Frame.ZIndex = ++_top;
+            open.View.Focus();
+            return;
         }
+
+        var host = Host ?? throw new InvalidOperationException("Falta la capa de diálogos de la vista raíz.");
+        var view = create();
+        view.Focusable = true; // un clic en un área vacía deja el foco acá, así sus atajos no van a la página
+        var frame = Frame(view, host, movable: true);
+        frame.ZIndex = ++_top;
+        frame.AddHandler(InputElement.PointerPressedEvent, (_, _) => frame.ZIndex = ++_top, RoutingStrategies.Tunnel);
+        _tools[key] = (view, frame);
+
+        view.Attach(_ =>
+        {
+            host.Children.Remove(frame);
+            _tools.Remove(key);
+            view.OnHidden();
+            (TopLevel.GetTopLevel(host)?.Content as InputElement)?.Focus(); // sin foco, en web no llegan los atajos
+            return Task.CompletedTask;
+        });
+        host.Children.Add(frame);
+        view.OnShown();
+        view.Focus();
+    }
+
+    public void CloseTool(string key)
+    {
+        if (_tools.TryGetValue(key, out var open)) open.View.Dismiss();
     }
 
     /// <summary>Título, botón de cerrar y el contenido, con el tamaño pedido sin pasarse de la página.</summary>
-    private static Control Frame(DialogView view, Panel host)
+    private static Border Frame(DialogView view, Panel host, bool movable)
     {
         var title = new TextBlock { Classes = { "heading" }, VerticalAlignment = VerticalAlignment.Center };
         title.Bind(TextBlock.TextProperty, view.GetObservable(DialogView.TitleProperty));
@@ -234,7 +269,8 @@ public sealed class OverlayWindowService : IWindowService
         ToolTip.SetTip(close, Texts.V_Close);
         close.Click += (_, _) => view.Close();
 
-        var header = new DockPanel { Margin = new Thickness(20, 12, 12, 0) };
+        // Con fondo, para que se pueda arrastrar desde cualquier parte del encabezado.
+        var header = new DockPanel { Margin = new Thickness(20, 12, 12, 0), Background = Brushes.Transparent };
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
         header.Children.Add(title);
@@ -251,12 +287,53 @@ public sealed class OverlayWindowService : IWindowService
         };
         if (!double.IsNaN(view.DialogHeight)) frame.Height = view.DialogHeight;
 
+        var offset = new TranslateTransform();
+        if (movable)
+        {
+            frame.RenderTransform = offset;
+            HookMove();
+        }
+
         void Fit()
         {
             frame.MaxWidth = Math.Max(200, host.Bounds.Width - Gutter * 2);
             frame.MaxHeight = Math.Max(160, host.Bounds.Height - Gutter * 2);
+            MoveTo(offset.X, offset.Y);
         }
         Fit();
+
+        // El encabezado nunca sale del todo de la página, así siempre se puede volver a agarrar.
+        void MoveTo(double x, double y)
+        {
+            var bounds = frame.Bounds;
+            if (!movable || bounds.Width <= 0) return;
+            offset.X = Math.Clamp(x, GrabArea - bounds.Right, Math.Max(GrabArea - bounds.Right, host.Bounds.Width - GrabArea - bounds.X));
+            offset.Y = Math.Clamp(y, -bounds.Y, Math.Max(-bounds.Y, host.Bounds.Height - GrabArea - bounds.Y));
+        }
+
+        void HookMove()
+        {
+            Point? grabbed = null;
+            header.Cursor = new Cursor(StandardCursorType.SizeAll);
+            close.Cursor = Cursor.Default;
+            header.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(header).Properties.IsLeftButtonPressed) return;
+                grabbed = e.GetPosition(host) - new Point(offset.X, offset.Y);
+                e.Pointer.Capture(header);
+                view.Focus();
+                e.Handled = true;
+            };
+            header.PointerMoved += (_, e) =>
+            {
+                if (grabbed is not { } from) return;
+                var to = e.GetPosition(host) - from;
+                MoveTo(to.X, to.Y);
+            };
+            header.PointerReleased += (_, _) => grabbed = null;
+            header.PointerCaptureLost += (_, _) => grabbed = null;
+        }
+
         host.PropertyChanged += (_, e) =>
         {
             if (e.Property == Visual.BoundsProperty) Fit();

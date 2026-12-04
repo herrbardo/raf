@@ -160,6 +160,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>La caché sigue en disco: lo pendiente se envía la próxima vez que entre este usuario.</summary>
     private void CloseSync()
     {
+        _services.Windows.CloseTool(Views.LoginsDialog.ToolKey); // es de la sesión que termina
         var sync = _sync;
         _sync = null;
         if (sync is not null) _ = sync.DisposeAsync().AsTask();
